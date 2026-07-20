@@ -9,7 +9,7 @@ env:
   FOUNDRY_PROFILE: ci
 
 jobs:
-  check:
+  contracts:
     strategy:
       fail-fast: true
 
@@ -23,7 +23,7 @@ jobs:
       - name: Install Foundry
         uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: nightly
+          version: v1.7.1
 
       - name: Show Forge version
         run: |
@@ -43,3 +43,32 @@ jobs:
         run: |
           forge test -vvv
         id: test
+
+  clients:
+    name: Hardhat and TypeScript clients
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            examples/js/package-lock.json
+
+      - name: Install contract dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Compile with Hardhat
+        run: npm run compile
+
+      - name: Install example dependencies
+        working-directory: examples/js
+        run: npm ci --ignore-scripts
+
+      - name: Type-check EIP-712 clients
+        working-directory: examples/js
+        run: npm test

@@ -18,15 +18,16 @@ contract MachineSmartAccount is EIP712, AccessControl, ReentrancyGuard {
     bytes32 public constant MACHINE_STATION_ROLE = keccak256("MACHINE_STATION_ROLE");
 
     // EIP-712 type hashes
-    bytes32 private constant EXECUTE_TYPEHASH = keccak256("Execute(address target,bytes data,uint256 nonce)");
+    bytes32 private constant EXECUTE_TYPEHASH =
+        keccak256("Execute(address target,bytes data,uint256 nonce,uint256 deadline)");
     bytes32 private constant EXECUTE_BATCH_TYPEHASH =
-        keccak256("ExecuteBatch(address[] targets,bytes[] data,uint256 nonce)");
+        keccak256("ExecuteBatch(address[] targets,bytes[] data,uint256 nonce,uint256 deadline)");
     bytes32 private constant TRANSFER_BALANCE_TYPEHASH =
-        keccak256("TransferMachineBalance(address recipientAddress,uint256 nonce)");
+        keccak256("TransferMachineBalance(address recipientAddress,uint256 nonce,uint256 deadline)");
 
     mapping(uint256 => bool) public usedNonces;
 
-    constructor(address _owner, address machineStation) EIP712("MachineSmartAccount", "2") {
+    constructor(address _owner, address machineStation) EIP712("MachineSmartAccount", "3") {
         if (_owner == address(0)) revert Errors.ZeroAddress(); // Owner address cannot be zero
         if (machineStation == address(0)) revert Errors.ZeroAddress(); // Machine Station cannot be zero
         owner = _owner;
@@ -39,9 +40,15 @@ contract MachineSmartAccount is EIP712, AccessControl, ReentrancyGuard {
      * @param userOpHash The hash of the signed message.
      * @param signature The signature to verify.
      * @param nonce Protects against replay attack.
+     * @param deadline Last timestamp at which the authorization is valid.
      */
-    function validateUserOp(bytes32 userOpHash, bytes memory signature, uint256 nonce) public view returns (bool) {
+    function validateUserOp(bytes32 userOpHash, bytes memory signature, uint256 nonce, uint256 deadline)
+        public
+        view
+        returns (bool)
+    {
         if (usedNonces[nonce]) revert Errors.NonceAlreadyUsed(nonce); // Nonce already used
+        if (block.timestamp > deadline) revert Errors.SignatureExpired(deadline);
 
         bytes32 digest = _hashTypedDataV4(userOpHash);
         address signer = ECDSA.recover(digest, signature);
@@ -55,15 +62,16 @@ contract MachineSmartAccount is EIP712, AccessControl, ReentrancyGuard {
      * @param data The calldata for the transaction sent to the target contract address
      * @param signature The signature verifying the machine owner tx approval.
      * @param nonce Protects against replay attack.
+     * @param deadline Last timestamp at which the authorization is valid.
      */
-    function execute(address target, bytes calldata data, uint256 nonce, bytes calldata signature)
+    function execute(address target, bytes calldata data, uint256 nonce, uint256 deadline, bytes calldata signature)
         external
         nonReentrant
     {
         if (usedNonces[nonce]) revert Errors.NonceAlreadyUsed(nonce); // Nonce already used
 
-        bytes32 userOpHash = keccak256(abi.encode(EXECUTE_TYPEHASH, target, keccak256(data), nonce));
-        if (!validateUserOp(userOpHash, signature, nonce)) {
+        bytes32 userOpHash = keccak256(abi.encode(EXECUTE_TYPEHASH, target, keccak256(data), nonce, deadline));
+        if (!validateUserOp(userOpHash, signature, nonce, deadline)) {
             revert Errors.InvalidMachineOwnerSignature(userOpHash, nonce); // Invalid machine owner signature
         }
 
@@ -83,11 +91,15 @@ contract MachineSmartAccount is EIP712, AccessControl, ReentrancyGuard {
      * @param data The array of calldata for the transaction sent to the target contract addresses
      * @param signature The signature verifying the machine owner tx approval.
      * @param nonce Protects against replay attack.
+     * @param deadline Last timestamp at which the authorization is valid.
      */
-    function executeBatch(address[] memory targets, bytes[] calldata data, uint256 nonce, bytes calldata signature)
-        external
-        nonReentrant
-    {
+    function executeBatch(
+        address[] calldata targets,
+        bytes[] calldata data,
+        uint256 nonce,
+        uint256 deadline,
+        bytes calldata signature
+    ) external nonReentrant {
         if (usedNonces[nonce]) revert Errors.NonceAlreadyUsed(nonce); // Nonce already used
         if (targets.length != data.length) {
             revert Errors.InvalidMachineAddressTargetsDataLength();
@@ -98,9 +110,10 @@ contract MachineSmartAccount is EIP712, AccessControl, ReentrancyGuard {
 
         bytes32 dataHash = _hashData(data);
 
-        bytes32 userOpHash =
-            keccak256(abi.encode(EXECUTE_BATCH_TYPEHASH, keccak256(abi.encodePacked(targets)), dataHash, nonce));
-        if (!validateUserOp(userOpHash, signature, nonce)) {
+        bytes32 userOpHash = keccak256(
+            abi.encode(EXECUTE_BATCH_TYPEHASH, keccak256(abi.encodePacked(targets)), dataHash, nonce, deadline)
+        );
+        if (!validateUserOp(userOpHash, signature, nonce, deadline)) {
             revert Errors.InvalidMachineOwnerSignature(userOpHash, nonce); // Invalid machine owner signature
         }
 
@@ -108,8 +121,9 @@ contract MachineSmartAccount is EIP712, AccessControl, ReentrancyGuard {
 
         for (uint256 i; i < targets.length; ++i) {
             (bool success,) = targets[i].call(data[i]);
+            if (!success) revert Errors.TargetCallFailed(targets[i], data[i]);
 
-            emit Events.MachineBatchTransactionExecuted(address(this), i, success);
+            emit Events.MachineBatchTransactionExecuted(address(this), i, true);
         }
     }
 
@@ -129,9 +143,10 @@ contract MachineSmartAccount is EIP712, AccessControl, ReentrancyGuard {
      * @dev Transfer machine smart account balance to an account.
      * @param recipientAddress The recipient of the tokens
      * @param nonce Protects against replay attack.
+     * @param deadline Last timestamp at which the authorization is valid.
      * @param signature The signature verifying the machine owner's tx approval.
      */
-    function transferMachineBalance(address recipientAddress, uint256 nonce, bytes calldata signature)
+    function transferMachineBalance(address recipientAddress, uint256 nonce, uint256 deadline, bytes calldata signature)
         external
         nonReentrant
         onlyRole(MACHINE_STATION_ROLE)
@@ -140,9 +155,9 @@ contract MachineSmartAccount is EIP712, AccessControl, ReentrancyGuard {
         if (recipientAddress == address(0)) revert Errors.ZeroAddress();
         if (usedNonces[nonce]) revert Errors.NonceAlreadyUsed(nonce);
 
-        bytes32 structHash = keccak256(abi.encode(TRANSFER_BALANCE_TYPEHASH, recipientAddress, nonce));
+        bytes32 structHash = keccak256(abi.encode(TRANSFER_BALANCE_TYPEHASH, recipientAddress, nonce, deadline));
 
-        if (!validateUserOp(structHash, signature, nonce)) {
+        if (!validateUserOp(structHash, signature, nonce, deadline)) {
             revert Errors.InvalidMachineOwnerSignature(structHash, nonce);
         }
         usedNonces[nonce] = true;

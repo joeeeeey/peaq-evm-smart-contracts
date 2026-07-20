@@ -1,0 +1,1721 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <link rel="icon" href="data:,">
+    <meta
+      name="description"
+      content="Security, reliability, build, testing, and gas optimization report for peaq EVM Smart Contracts V3."
+    >
+    <title>peaq EVM Smart Contracts - V3 Engineering Review</title>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,650&display=swap");
+
+      :root {
+        --ink: #171a1f;
+        --graphite: #272b31;
+        --muted: #626a75;
+        --line: #d8dde3;
+        --paper: #ffffff;
+        --canvas: #f4f6f8;
+        --soft-blue: #edf4ff;
+        --blue: #235fa7;
+        --soft-green: #eaf7f2;
+        --green: #087c68;
+        --soft-coral: #fff0ec;
+        --coral: #c9432d;
+        --soft-yellow: #fff7d8;
+        --yellow: #8b6900;
+        --code: #20242a;
+        --rail: 238px;
+        --radius: 6px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+        background: var(--canvas);
+      }
+
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--canvas);
+        font-family: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 16px;
+        line-height: 1.62;
+        letter-spacing: 0;
+      }
+
+      a {
+        color: var(--blue);
+        text-underline-offset: 3px;
+        text-decoration-thickness: 1px;
+      }
+
+      a:focus-visible,
+      button:focus-visible {
+        outline: 3px solid #f4c84a;
+        outline-offset: 3px;
+      }
+
+      code,
+      pre,
+      .mono {
+        font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+        letter-spacing: 0;
+      }
+
+      code {
+        padding: 0.12em 0.34em;
+        color: #243044;
+        background: #eef1f4;
+        border-radius: 3px;
+        font-size: 0.9em;
+        overflow-wrap: anywhere;
+      }
+
+      .skip-link {
+        position: fixed;
+        left: 12px;
+        top: -60px;
+        z-index: 20;
+        padding: 9px 13px;
+        color: #fff;
+        background: var(--ink);
+      }
+
+      .skip-link:focus {
+        top: 12px;
+      }
+
+      .shell {
+        display: grid;
+        grid-template-columns: var(--rail) minmax(0, 1fr);
+        min-height: 100vh;
+      }
+
+      .rail {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        padding: 28px 22px 22px;
+        color: #eef1f4;
+        background: var(--graphite);
+        border-right: 1px solid #3b4048;
+        overflow-y: auto;
+      }
+
+      .rail-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 36px;
+        color: #fff;
+        font-weight: 700;
+      }
+
+      .rail-mark {
+        display: grid;
+        place-items: center;
+        width: 31px;
+        height: 31px;
+        border: 1px solid #8be0cc;
+        color: #8be0cc;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 11px;
+        font-weight: 600;
+      }
+
+      .rail-label {
+        margin: 0 0 10px;
+        color: #9fa8b3;
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+      }
+
+      .rail nav {
+        display: grid;
+        gap: 2px;
+      }
+
+      .rail nav a {
+        display: block;
+        padding: 7px 9px;
+        color: #c8ced6;
+        border-left: 2px solid transparent;
+        font-size: 13px;
+        text-decoration: none;
+      }
+
+      .rail nav a:hover,
+      .rail nav a.active {
+        color: #fff;
+        border-left-color: #70d2bb;
+        background: #31363d;
+      }
+
+      .rail-foot {
+        margin-top: 34px;
+        padding-top: 18px;
+        color: #9fa8b3;
+        border-top: 1px solid #444a53;
+        font-size: 11px;
+      }
+
+      .rail-foot strong {
+        display: block;
+        margin-bottom: 4px;
+        color: #fff;
+      }
+
+      main {
+        min-width: 0;
+        background: var(--paper);
+      }
+
+      .inner {
+        width: min(1100px, calc(100% - 64px));
+        margin: 0 auto;
+      }
+
+      .cover {
+        position: relative;
+        min-height: 650px;
+        padding: 64px 0 42px;
+        color: #fff;
+        background: #1d2127;
+        overflow: hidden;
+      }
+
+      .cover::after {
+        content: "";
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        width: 44%;
+        height: 7px;
+        background: #58c8ae;
+      }
+
+      .cover-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.05fr) minmax(360px, 0.95fr);
+        gap: 58px;
+        align-items: center;
+      }
+
+      .eyebrow {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 0 22px;
+        color: #9fdcca;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+      }
+
+      .eyebrow::before {
+        content: "";
+        width: 32px;
+        height: 1px;
+        background: currentColor;
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        overflow-wrap: anywhere;
+      }
+
+      h1 {
+        max-width: 720px;
+        margin: 0;
+        font-family: "Newsreader", Georgia, serif;
+        font-size: clamp(47px, 6.4vw, 82px);
+        font-weight: 650;
+        line-height: 0.98;
+        letter-spacing: 0;
+      }
+
+      .cover-lead {
+        max-width: 660px;
+        margin: 26px 0 0;
+        color: #d7dce2;
+        font-size: 18px;
+        line-height: 1.55;
+      }
+
+      .cover-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 28px;
+      }
+
+      .cover-meta span {
+        padding: 5px 8px;
+        color: #d8dee6;
+        border: 1px solid #555c66;
+        border-radius: 3px;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 11px;
+      }
+
+      .cover-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 28px;
+      }
+
+      .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 42px;
+        padding: 9px 14px;
+        border: 1px solid transparent;
+        border-radius: 4px;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        text-decoration: none;
+        cursor: pointer;
+      }
+
+      .button.primary {
+        color: #17241f;
+        background: #7fd6c1;
+      }
+
+      .button.secondary {
+        color: #fff;
+        background: transparent;
+        border-color: #69717c;
+      }
+
+      .trace-visual {
+        position: relative;
+        min-height: 430px;
+        border: 1px solid #49505a;
+        background: #242930;
+        box-shadow: 18px 18px 0 #15181c;
+      }
+
+      .trace-cap {
+        display: flex;
+        justify-content: space-between;
+        padding: 12px 14px;
+        color: #abb4bf;
+        border-bottom: 1px solid #49505a;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 10px;
+      }
+
+      .trace-visual svg {
+        display: block;
+        width: 100%;
+        height: 370px;
+      }
+
+      .packet-line {
+        stroke-dasharray: 7 7;
+        animation: packet-flow 5s linear infinite;
+      }
+
+      @keyframes packet-flow {
+        to {
+          stroke-dashoffset: -56;
+        }
+      }
+
+      .cover-verdict {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        margin-top: 48px;
+        border-top: 1px solid #4a515b;
+        border-bottom: 1px solid #4a515b;
+      }
+
+      .cover-stat {
+        min-height: 100px;
+        padding: 18px 20px;
+        border-right: 1px solid #4a515b;
+      }
+
+      .cover-stat:last-child {
+        border-right: 0;
+      }
+
+      .cover-stat strong {
+        display: block;
+        font-family: "Newsreader", Georgia, serif;
+        font-size: 34px;
+        line-height: 1;
+      }
+
+      .cover-stat span {
+        display: block;
+        margin-top: 8px;
+        color: #abb4bf;
+        font-size: 12px;
+      }
+
+      section {
+        scroll-margin-top: 16px;
+      }
+
+      .band {
+        padding: 74px 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .band.alt {
+        background: var(--canvas);
+      }
+
+      .section-head {
+        display: grid;
+        grid-template-columns: 190px minmax(0, 1fr);
+        gap: 32px;
+        margin-bottom: 36px;
+      }
+
+      .section-kicker {
+        margin: 5px 0 0;
+        color: var(--coral);
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.11em;
+      }
+
+      h2 {
+        max-width: 760px;
+        margin: 0;
+        font-family: "Newsreader", Georgia, serif;
+        font-size: clamp(35px, 4.2vw, 52px);
+        font-weight: 600;
+        line-height: 1.05;
+        letter-spacing: 0;
+      }
+
+      .section-intro {
+        max-width: 760px;
+        margin: 14px 0 0;
+        color: var(--muted);
+        font-size: 17px;
+      }
+
+      h3 {
+        margin: 0;
+        font-size: 20px;
+        line-height: 1.35;
+        letter-spacing: 0;
+      }
+
+      .verdict-line {
+        display: grid;
+        grid-template-columns: 110px minmax(0, 1fr);
+        gap: 20px;
+        padding: 22px 0;
+        border-top: 2px solid var(--ink);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .verdict-line strong {
+        color: var(--green);
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 12px;
+        text-transform: uppercase;
+      }
+
+      .verdict-line p {
+        max-width: 830px;
+        margin: 0;
+        font-size: 18px;
+      }
+
+      .review-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0;
+        margin-top: 30px;
+        border: 1px solid var(--line);
+      }
+
+      .reviewer {
+        padding: 22px;
+      }
+
+      .reviewer + .reviewer {
+        border-left: 1px solid var(--line);
+      }
+
+      .reviewer .mono {
+        color: var(--blue);
+        font-size: 12px;
+      }
+
+      .reviewer p {
+        margin: 8px 0 0;
+        color: var(--muted);
+      }
+
+      .segmented {
+        display: inline-grid;
+        grid-template-columns: repeat(2, 1fr);
+        margin-bottom: 18px;
+        padding: 3px;
+        background: #e7ebef;
+        border-radius: 5px;
+      }
+
+      .segmented button {
+        min-width: 120px;
+        padding: 7px 11px;
+        color: var(--muted);
+        background: transparent;
+        border: 0;
+        border-radius: 3px;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .segmented button.active {
+        color: var(--ink);
+        background: #fff;
+        box-shadow: 0 1px 2px rgb(26 32 39 / 12%);
+      }
+
+      .ledger {
+        border-top: 2px solid var(--ink);
+      }
+
+      .ledger-row {
+        display: grid;
+        grid-template-columns: minmax(180px, 0.72fr) minmax(0, 1fr) 130px;
+        gap: 20px;
+        align-items: center;
+        min-height: 62px;
+        padding: 11px 8px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .ledger-field {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 12px;
+      }
+
+      .ledger-purpose {
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .state {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 104px;
+        padding: 4px 8px;
+        border: 1px solid currentColor;
+        border-radius: 3px;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 10px;
+        font-weight: 600;
+        text-transform: uppercase;
+      }
+
+      .state.bound {
+        color: var(--green);
+        background: var(--soft-green);
+      }
+
+      .state.open {
+        color: var(--coral);
+        background: var(--soft-coral);
+      }
+
+      .state.policy {
+        color: var(--blue);
+        background: var(--soft-blue);
+      }
+
+      .mode-v2 .v3-state,
+      .mode-v3 .v2-state {
+        display: none;
+      }
+
+      .mode-v2 .ledger-row:has(.v2-state.open) {
+        background: #fffaf8;
+      }
+
+      .mode-v3 .ledger-row:has(.v3-state.bound),
+      .mode-v3 .ledger-row:has(.v3-state.policy) {
+        background: #fbfefd;
+      }
+
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 20px;
+      }
+
+      .filters button {
+        padding: 6px 10px;
+        color: var(--muted);
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .filters button.active {
+        color: #fff;
+        background: var(--ink);
+        border-color: var(--ink);
+      }
+
+      .change-list {
+        border-top: 2px solid var(--ink);
+      }
+
+      .change {
+        display: grid;
+        grid-template-columns: 82px minmax(190px, 0.6fr) minmax(0, 1.4fr) 90px;
+        gap: 20px;
+        padding: 20px 8px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .change[hidden] {
+        display: none;
+      }
+
+      .finding-id {
+        color: var(--blue);
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 11px;
+        font-weight: 600;
+      }
+
+      .change p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .priority {
+        justify-self: end;
+        min-width: 58px;
+        padding: 3px 7px;
+        text-align: center;
+        border: 1px solid currentColor;
+        border-radius: 3px;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 10px;
+        font-weight: 600;
+      }
+
+      .priority.p0 {
+        color: var(--coral);
+        background: var(--soft-coral);
+      }
+
+      .priority.p1 {
+        color: var(--yellow);
+        background: var(--soft-yellow);
+      }
+
+      .flow {
+        display: grid;
+        gap: 20px;
+      }
+
+      .flow-row {
+        display: grid;
+        grid-template-columns: 150px repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        align-items: stretch;
+      }
+
+      .flow-label {
+        display: flex;
+        align-items: center;
+        color: var(--muted);
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 11px;
+        font-weight: 600;
+      }
+
+      .flow-step {
+        position: relative;
+        min-height: 92px;
+        padding: 13px;
+        background: #fff;
+        border: 1px solid var(--line);
+      }
+
+      .flow-step:not(:last-child)::after {
+        content: ">";
+        position: absolute;
+        right: -10px;
+        top: 35px;
+        z-index: 2;
+        width: 18px;
+        color: var(--blue);
+        background: var(--canvas);
+        text-align: center;
+        font-family: "IBM Plex Mono", monospace;
+      }
+
+      .flow-step strong {
+        display: block;
+        font-size: 13px;
+      }
+
+      .flow-step span {
+        display: block;
+        margin-top: 5px;
+        color: var(--muted);
+        font-size: 11px;
+        line-height: 1.45;
+      }
+
+      .flow-step.gate {
+        border-top: 4px solid var(--blue);
+      }
+
+      .flow-step.signed {
+        border-top: 4px solid var(--green);
+      }
+
+      .flow-step.failure {
+        border-top: 4px solid var(--coral);
+      }
+
+      .code-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+        margin-top: 34px;
+      }
+
+      .code-panel {
+        min-width: 0;
+        background: var(--code);
+        border: 1px solid #353a42;
+      }
+
+      .code-title {
+        display: flex;
+        justify-content: space-between;
+        padding: 10px 13px;
+        color: #b8c1cc;
+        border-bottom: 1px solid #3d434c;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 10px;
+      }
+
+      pre {
+        margin: 0;
+        padding: 16px;
+        overflow-x: auto;
+        color: #e8edf2;
+        font-size: 12px;
+        line-height: 1.65;
+        white-space: pre;
+      }
+
+      .minus {
+        color: #ff9d8e;
+      }
+
+      .plus {
+        color: #82ddc5;
+      }
+
+      .evidence-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        border-top: 2px solid var(--ink);
+        border-left: 1px solid var(--line);
+      }
+
+      .evidence-cell {
+        min-height: 180px;
+        padding: 20px;
+        background: #fff;
+        border-right: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .evidence-cell .value {
+        display: block;
+        margin-bottom: 9px;
+        font-family: "Newsreader", Georgia, serif;
+        font-size: 38px;
+        line-height: 1;
+      }
+
+      .evidence-cell strong {
+        display: block;
+        font-size: 14px;
+      }
+
+      .evidence-cell p {
+        margin: 8px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .table-wrap {
+        width: 100%;
+        overflow-x: auto;
+        border-top: 2px solid var(--ink);
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: #fff;
+        font-size: 13px;
+      }
+
+      th,
+      td {
+        padding: 12px 11px;
+        text-align: left;
+        vertical-align: top;
+        border-bottom: 1px solid var(--line);
+      }
+
+      th {
+        color: var(--muted);
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        white-space: nowrap;
+      }
+
+      .pass {
+        color: var(--green);
+        font-weight: 700;
+      }
+
+      .note {
+        display: grid;
+        grid-template-columns: 30px minmax(0, 1fr);
+        gap: 13px;
+        margin-top: 26px;
+        padding: 15px 17px;
+        color: #253047;
+        background: var(--soft-blue);
+        border-left: 4px solid var(--blue);
+      }
+
+      .note-mark {
+        display: grid;
+        place-items: center;
+        width: 25px;
+        height: 25px;
+        color: var(--blue);
+        border: 1px solid var(--blue);
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      .note p {
+        margin: 0;
+        font-size: 14px;
+      }
+
+      .residual-list {
+        border-top: 2px solid var(--ink);
+      }
+
+      .residual {
+        display: grid;
+        grid-template-columns: 130px minmax(0, 1fr) 140px;
+        gap: 24px;
+        padding: 18px 8px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .residual strong {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 11px;
+      }
+
+      .residual p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .residual .disposition {
+        color: var(--yellow);
+        font-size: 12px;
+        font-weight: 700;
+        text-align: right;
+      }
+
+      .closing {
+        padding: 58px 0;
+        color: #fff;
+        background: var(--graphite);
+      }
+
+      .closing-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 30px;
+        align-items: center;
+      }
+
+      .closing h2 {
+        max-width: 720px;
+        color: #fff;
+      }
+
+      .closing p {
+        max-width: 680px;
+        margin: 14px 0 0;
+        color: #bdc5ce;
+      }
+
+      .footer-line {
+        padding: 18px 0;
+        color: #9fa8b3;
+        background: #1b1e23;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 10px;
+      }
+
+      @media (max-width: 1040px) {
+        :root {
+          --rail: 0px;
+        }
+
+        .shell {
+          display: block;
+        }
+
+        .rail {
+          position: static;
+          width: 100%;
+          height: auto;
+          padding: 14px 20px;
+        }
+
+        .rail-brand {
+          margin: 0 0 10px;
+        }
+
+        .rail-label,
+        .rail-foot {
+          display: none;
+        }
+
+        .rail nav {
+          display: flex;
+          gap: 4px;
+          overflow-x: auto;
+        }
+
+        .rail nav a {
+          flex: 0 0 auto;
+          border-left: 0;
+          border-bottom: 2px solid transparent;
+        }
+
+        .rail nav a:hover,
+        .rail nav a.active {
+          border-left-color: transparent;
+          border-bottom-color: #70d2bb;
+        }
+
+        .cover-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .trace-visual {
+          max-width: 650px;
+        }
+
+        .flow-row {
+          grid-template-columns: 120px repeat(2, minmax(0, 1fr));
+        }
+
+        .flow-step:nth-child(4)::after {
+          display: none;
+        }
+      }
+
+      @media (max-width: 720px) {
+        .inner {
+          width: min(100% - 30px, 1100px);
+        }
+
+        .cover {
+          min-height: 0;
+          padding-top: 44px;
+        }
+
+        h1 {
+          font-size: 48px;
+        }
+
+        .trace-visual {
+          min-height: 330px;
+          box-shadow: 8px 8px 0 #15181c;
+        }
+
+        .trace-visual svg {
+          height: 285px;
+        }
+
+        .cover-verdict {
+          grid-template-columns: repeat(2, 1fr);
+        }
+
+        .cover-stat:nth-child(2) {
+          border-right: 0;
+        }
+
+        .cover-stat:nth-child(-n + 2) {
+          border-bottom: 1px solid #4a515b;
+        }
+
+        .band {
+          padding: 54px 0;
+        }
+
+        .section-head,
+        .verdict-line,
+        .review-grid,
+        .code-grid,
+        .closing-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .reviewer + .reviewer {
+          border-left: 0;
+          border-top: 1px solid var(--line);
+        }
+
+        .ledger-row {
+          grid-template-columns: minmax(0, 1fr) auto;
+          gap: 6px 12px;
+        }
+
+        .ledger-purpose {
+          grid-column: 1 / -1;
+          grid-row: 2;
+        }
+
+        .change {
+          grid-template-columns: 70px minmax(0, 1fr) 56px;
+        }
+
+        .change p {
+          grid-column: 2 / -1;
+        }
+
+        .flow-row {
+          grid-template-columns: 1fr;
+        }
+
+        .flow-label {
+          margin-top: 10px;
+        }
+
+        .flow-step:not(:last-child)::after {
+          content: "v";
+          right: 50%;
+          top: auto;
+          bottom: -15px;
+          background: var(--canvas);
+        }
+
+        .evidence-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .residual {
+          grid-template-columns: 1fr;
+          gap: 7px;
+        }
+
+        .residual .disposition {
+          text-align: left;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+
+        .packet-line {
+          animation: none;
+        }
+      }
+
+      @media print {
+        @page {
+          margin: 15mm;
+        }
+
+        .rail,
+        .cover-actions,
+        .segmented,
+        .filters {
+          display: none;
+        }
+
+        .cover {
+          min-height: 0;
+          padding: 24px 0;
+          color: var(--ink);
+          background: #fff;
+        }
+
+        .cover-lead,
+        .cover-meta span,
+        .cover-stat span {
+          color: var(--muted);
+        }
+
+        .trace-visual {
+          display: none;
+        }
+
+        .cover-grid {
+          display: block;
+        }
+
+        .cover-verdict {
+          color: var(--ink);
+          border-color: var(--line);
+        }
+
+        .cover-stat {
+          border-color: var(--line);
+        }
+
+        .band,
+        .change,
+        .flow-row,
+        .evidence-cell {
+          break-inside: avoid;
+        }
+
+        .mode-v3 .v3-state {
+          display: inline-flex;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Skip to report</a>
+    <div class="shell">
+      <aside class="rail" aria-label="Report navigation">
+        <div class="rail-brand"><span class="rail-mark">V3</span><span>peaq EVM review</span></div>
+        <p class="rail-label">Report index</p>
+        <nav>
+          <a href="#summary">Verdict</a>
+          <a href="#commitments">Signed boundary</a>
+          <a href="#changes">Change set</a>
+          <a href="#semantics">Execution model</a>
+          <a href="#engineering">Engineering</a>
+          <a href="#verification">Verification</a>
+          <a href="#migration">Migration</a>
+          <a href="#residual">Residual risk</a>
+        </nav>
+        <div class="rail-foot">
+          <strong>Review target</strong>
+          <span>main@3c5dea2</span><br>
+          <span>branch: joey-jiang</span><br>
+          <span>2026-07-20</span>
+        </div>
+      </aside>
+
+      <main id="content">
+        <header class="cover">
+          <div class="inner">
+            <div class="cover-grid">
+              <div>
+                <p class="eyebrow">Solidity / EIP-712 / delivery hardening</p>
+                <h1>Security and reliability, signed end to end.</h1>
+                <p class="cover-lead">
+                  A code-level review and V3 implementation for peaq's EVM gas station. The work closes four P0
+                  release blockers and the confirmed P1 follow-ups, proves machine provenance, restores atomic
+                  failure where it matters, and turns a drifting repository into a verified delivery pipeline.
+                </p>
+                <div class="cover-meta" role="group" aria-label="Report metadata">
+                  <span>Solidity 0.8.25</span>
+                  <span>EVM London</span>
+                  <span>EIP-712 V3</span>
+                  <span>branch joey-jiang</span>
+                </div>
+                <div class="cover-actions">
+                  <a
+                    class="button primary"
+                    href="https://github.com/joeeeeey/peaq-evm-smart-contracts/tree/joey-jiang"
+                    target="_blank"
+                    rel="noreferrer"
+                    >Open GitHub branch</a
+                  >
+                  <button class="button secondary" id="copy-branch" type="button">Copy branch name</button>
+                </div>
+              </div>
+
+              <figure class="trace-visual" aria-labelledby="trace-title">
+                <figcaption class="trace-cap">
+                  <span id="trace-title">Authorization trace / V3</span><span>all critical fields committed</span>
+                </figcaption>
+                <svg viewBox="0 0 520 370" role="img" aria-label="Signed transaction flows through policy and machine-owner verification">
+                  <defs>
+                    <filter id="soft-shadow" x="-20%" y="-20%" width="140%" height="140%">
+                      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0b0d10" flood-opacity="0.45" />
+                    </filter>
+                  </defs>
+                  <path class="packet-line" d="M72 70 H260 V178 H445" fill="none" stroke="#77d4bd" stroke-width="2" />
+                  <path class="packet-line" d="M72 300 H260 V178" fill="none" stroke="#78a8df" stroke-width="2" />
+                  <circle cx="72" cy="70" r="35" fill="#2e353d" stroke="#77d4bd" stroke-width="2" filter="url(#soft-shadow)" />
+                  <text x="72" y="66" fill="#ffffff" text-anchor="middle" font-family="IBM Plex Mono" font-size="11">STATION</text>
+                  <text x="72" y="82" fill="#9fdcca" text-anchor="middle" font-family="IBM Plex Mono" font-size="9">SIGNER</text>
+                  <circle cx="72" cy="300" r="35" fill="#2e353d" stroke="#78a8df" stroke-width="2" filter="url(#soft-shadow)" />
+                  <text x="72" y="296" fill="#ffffff" text-anchor="middle" font-family="IBM Plex Mono" font-size="11">MACHINE</text>
+                  <text x="72" y="312" fill="#a9c8ed" text-anchor="middle" font-family="IBM Plex Mono" font-size="9">OWNER</text>
+                  <rect x="202" y="130" width="116" height="96" fill="#293039" stroke="#e0b94f" filter="url(#soft-shadow)" />
+                  <text x="260" y="158" fill="#ffffff" text-anchor="middle" font-family="IBM Plex Mono" font-size="10">COMMITMENT</text>
+                  <text x="260" y="178" fill="#e9cd78" text-anchor="middle" font-family="IBM Plex Mono" font-size="9">recipient</text>
+                  <text x="260" y="193" fill="#e9cd78" text-anchor="middle" font-family="IBM Plex Mono" font-size="9">deadline</text>
+                  <text x="260" y="208" fill="#e9cd78" text-anchor="middle" font-family="IBM Plex Mono" font-size="9">inner sig hash</text>
+                  <rect x="393" y="135" width="104" height="86" fill="#293039" stroke="#77d4bd" filter="url(#soft-shadow)" />
+                  <text x="445" y="169" fill="#ffffff" text-anchor="middle" font-family="IBM Plex Mono" font-size="10">EXECUTE</text>
+                  <text x="445" y="187" fill="#9fdcca" text-anchor="middle" font-family="IBM Plex Mono" font-size="9">or revert</text>
+                  <text x="260" y="28" fill="#8f99a5" text-anchor="middle" font-family="IBM Plex Mono" font-size="9">SIGNED PACKET</text>
+                  <text x="260" y="344" fill="#8f99a5" text-anchor="middle" font-family="IBM Plex Mono" font-size="9">TWO AUTHORITIES / ONE INTENT</text>
+                </svg>
+              </figure>
+            </div>
+
+            <div class="cover-verdict" role="group" aria-label="Outcome metrics">
+              <div class="cover-stat"><strong>0</strong><span>confirmed Critical / High findings</span></div>
+              <div class="cover-stat"><strong>4</strong><span>P0 release blockers implemented</span></div>
+              <div class="cover-stat"><strong>15/15</strong><span>local EVM tests passing</span></div>
+              <div class="cover-stat"><strong>3</strong><span>model review stages completed</span></div>
+            </div>
+          </div>
+        </header>
+
+        <section class="band" id="summary">
+          <div class="inner">
+            <div class="section-head">
+              <p class="section-kicker">01 / Verdict</p>
+              <div>
+                <h2>No confirmed High severity issue. Four valid release blockers were fixed.</h2>
+                <p class="section-intro">
+                  The original report mixed security severity with delivery priority. This revision separates
+                  exploit impact from release sequencing and records exactly what changed in code.
+                </p>
+              </div>
+            </div>
+
+            <div class="verdict-line">
+              <strong>Decision</strong>
+              <p>
+                The reviewed code did not expose an unauthenticated path to protocol principal: manager signatures
+                were still required. The practical risks were constrained-role overreach, relayer refund theft,
+                nested-signature griefing, machine-account substitution, failed-item funding leakage, ambiguous
+                failure receipts, and a non-reproducible build. Those are now addressed in V3, with remaining
+                operational assumptions called out below.
+              </p>
+            </div>
+
+            <div class="review-grid" role="group" aria-label="Independent review record">
+              <div class="reviewer">
+                <span class="mono">CLAUDE CLI / claude-opus-4-8 / effort=max</span>
+                <h3>Independent report review</h3>
+                <p>Confirmed no Critical / High finding and challenged overstatements around manager access, MEV impact, build reproducibility, and fixed-grant economics.</p>
+              </div>
+              <div class="reviewer">
+                <span class="mono">CODEX CLI / gpt-5.6-sol / reasoning=max</span>
+                <h3>Independent Solidity review</h3>
+                <p>Confirmed the reclassification and nested-signature blocker. The post-implementation pass found two P2 example-runtime issues; both were fixed, and the closure review found no actionable correctness issue.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="band alt" id="commitments">
+          <div class="inner">
+            <div class="section-head">
+              <p class="section-kicker">02 / Signed boundary</p>
+              <div>
+                <h2>The authorization now commits to the whole economic intent.</h2>
+                <p class="section-intro">
+                  Toggle the ledger to compare the old V2 message with V3. The three previously open fields created
+                  refund redirection, indefinite authorization, and inner-signature replacement paths.
+                </p>
+              </div>
+            </div>
+
+            <div class="segmented" role="group" aria-label="EIP-712 version comparison">
+              <button type="button" data-ledger-mode="v2">V2 / before</button>
+              <button type="button" class="active" data-ledger-mode="v3">V3 / implemented</button>
+            </div>
+
+            <div class="ledger mode-v3" id="commitment-ledger">
+              <div class="ledger-row">
+                <span class="ledger-field">target + calldata</span>
+                <span class="ledger-purpose">Identifies the exact destination and operation.</span>
+                <span class="state bound v2-state">signed</span><span class="state bound v3-state">signed</span>
+              </div>
+              <div class="ledger-row">
+                <span class="ledger-field">nonce</span>
+                <span class="ledger-purpose">Provides single-use replay protection.</span>
+                <span class="state bound v2-state">signed</span><span class="state bound v3-state">signed</span>
+              </div>
+              <div class="ledger-row">
+                <span class="ledger-field">refundAmount</span>
+                <span class="ledger-purpose">Defines the requested sponsorship amount; V3 also enforces an admin cap.</span>
+                <span class="state bound v2-state">signed</span><span class="state policy v3-state">signed + capped</span>
+              </div>
+              <div class="ledger-row">
+                <span class="ledger-field">refundRecipient</span>
+                <span class="ledger-purpose">Prevents a copied transaction from paying the front-runner.</span>
+                <span class="state open v2-state">msg.sender</span><span class="state bound v3-state">signed</span>
+              </div>
+              <div class="ledger-row">
+                <span class="ledger-field">deadline</span>
+                <span class="ledger-purpose">Bounds the useful lifetime of every execution authorization.</span>
+                <span class="state open v2-state">unbounded</span><span class="state bound v3-state">signed</span>
+              </div>
+              <div class="ledger-row">
+                <span class="ledger-field">machineOwnerSignature(s)</span>
+                <span class="ledger-purpose">Binds the inner machine approval to the outer station approval.</span>
+                <span class="state open v2-state">replaceable</span><span class="state bound v3-state">hash signed</span>
+              </div>
+              <div class="ledger-row">
+                <span class="ledger-field">target + selector policy</span>
+                <span class="ledger-purpose">Constrains direct Factory calls beyond possession of a manager key.</span>
+                <span class="state open v2-state">declared only</span><span class="state policy v3-state">admin gate</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="band" id="changes">
+          <div class="inner">
+            <div class="section-head">
+              <p class="section-kicker">03 / Change set</p>
+              <div>
+                <h2>Every P0 and P1 has a concrete disposition.</h2>
+                <p class="section-intro">
+                  P0 means release-blocking, not High security severity. The four P0s include three Medium security
+                  findings and one delivery-only build failure.
+                </p>
+              </div>
+            </div>
+
+            <div class="filters" role="group" aria-label="Filter change set">
+              <button type="button" class="active" data-filter="all">All</button>
+              <button type="button" data-filter="p0">P0</button>
+              <button type="button" data-filter="p1">P1</button>
+            </div>
+
+            <div class="change-list">
+              <article class="change" data-priority="p0">
+                <span class="finding-id">SEC-01</span>
+                <h3>Constrain manager execution</h3>
+                <p>Direct Factory execution now requires an admin-managed target role and selector permission. Admin-only per-transaction and batch caps constrain every resolved refund, including the default deployment refund.</p>
+                <span class="priority p0">P0 closed</span>
+              </article>
+              <article class="change" data-priority="p0">
+                <span class="finding-id">SEC-02</span>
+                <h3>Bind the refund owner</h3>
+                <p>All refund-bearing EIP-712 messages include <code>refundRecipient</code> and <code>deadline</code>. A copied transaction may still execute the intended call, but cannot redirect the signed refund.</p>
+                <span class="priority p0">P0 closed</span>
+              </article>
+              <article class="change" data-priority="p0">
+                <span class="finding-id">BLD-01</span>
+                <h3>Reproduce the build</h3>
+                <p>Hardhat and Foundry now agree on Solidity 0.8.25, London, viaIR, optimizer and 200 runs. OpenZeppelin is pinned to 5.1.0, lockfiles are committed, and compile no longer requires secrets.</p>
+                <span class="priority p0">P0 closed</span>
+              </article>
+              <article class="change" data-priority="p0">
+                <span class="finding-id">COR-01</span>
+                <h3>Bind nested signatures</h3>
+                <p>The outer station signature commits to the exact inner signature bytes. Single-machine failures now revert atomically; an all-failed cross-machine batch also reverts, preserving nonce and prefunding.</p>
+                <span class="priority p0">P0 closed</span>
+              </article>
+              <article class="change" data-priority="p1">
+                <span class="finding-id">COR-02</span>
+                <h3>Make machine batch atomic</h3>
+                <p><code>MachineSmartAccount.executeBatch</code> now reverts on the first failed child call. Earlier state changes and the machine nonce roll back together.</p>
+                <span class="priority p1">P1 closed</span>
+              </article>
+              <article class="change" data-priority="p1">
+                <span class="finding-id">AUTH-01</span>
+                <h3>State permissionless intent</h3>
+                <p>Direct machine execution remains permissionless when the owner signature is valid. The trust model is documented and an integration test locks that behavior in place.</p>
+                <span class="priority p1">P1 decided</span>
+              </article>
+              <article class="change" data-priority="p1">
+                <span class="finding-id">DX-01</span>
+                <h3>Repair clients and ABI</h3>
+                <p>Examples use the V3 domain, correct Agung chain ID, cryptographic nonces, signed deadlines and recipients, exact batch argument order, registered batch accounts, just-in-time deadlines, item-level machine signatures, and a regenerated ABI.</p>
+                <span class="priority p1">P1 closed</span>
+              </article>
+              <article class="change" data-priority="p1">
+                <span class="finding-id">TST-01</span>
+                <h3>Replace nominal coverage</h3>
+                <p>The old suite had five active tests and one disabled flow. The new suite contains fifteen passing local-EVM tests plus strict TypeScript checks and cross-language signing vectors.</p>
+                <span class="priority p1">P1 closed</span>
+              </article>
+              <article class="change" data-priority="p1">
+                <span class="finding-id">AUTH-02</span>
+                <h3>Prove machine provenance</h3>
+                <p>Every factory machine path now requires a registry entry created at deployment. A fallback-only contract can no longer impersonate a machine account and silently bypass machine-owner verification.</p>
+                <span class="priority p1">P1 closed</span>
+              </article>
+              <article class="change" data-priority="p1">
+                <span class="finding-id">COR-03</span>
+                <h3>Isolate storage sponsorship</h3>
+                <p>Each batch item's prefunding and execution now share a caught external frame, so a failed item retains no funding. Admin ceilings also bound storage sponsorship per transaction and batch.</p>
+                <span class="priority p1">P1 closed</span>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section class="band alt" id="semantics">
+          <div class="inner">
+            <div class="section-head">
+              <p class="section-kicker">04 / Execution model</p>
+              <div>
+                <h2>Failure behavior is explicit at every layer.</h2>
+                <p class="section-intro">
+                  The system deliberately keeps two batch models: atomic execution inside one machine account and
+                  partial execution across independent machine accounts.
+                </p>
+              </div>
+            </div>
+
+            <div class="flow" role="img" aria-label="Execution paths and failure semantics">
+              <div class="flow-row">
+                <div class="flow-label">DIRECT FACTORY</div>
+                <div class="flow-step signed"><strong>Station signature</strong><span>target, data, nonce, refund, recipient, deadline</span></div>
+                <div class="flow-step gate"><strong>Policy gate</strong><span>target role + selector + admin refund cap</span></div>
+                <div class="flow-step"><strong>Target call</strong><span>Factory is the on-chain caller</span></div>
+                <div class="flow-step failure"><strong>Atomic result</strong><span>target or refund failure reverts all state</span></div>
+              </div>
+              <div class="flow-row">
+                <div class="flow-label">ONE MACHINE</div>
+                <div class="flow-step signed"><strong>Station signature</strong><span>commits to inner signature hash</span></div>
+                <div class="flow-step signed"><strong>Owner signature</strong><span>target, data, machine nonce, deadline</span></div>
+                <div class="flow-step"><strong>Registered machine</strong><span>factory provenance checked before funding</span></div>
+                <div class="flow-step failure"><strong>Atomic result</strong><span>any failure rolls back both nonces and funding</span></div>
+              </div>
+              <div class="flow-row">
+                <div class="flow-label">CROSS-MACHINE</div>
+                <div class="flow-step signed"><strong>Batch commitment</strong><span>arrays, recipient, deadline, every inner signature</span></div>
+                <div class="flow-step"><strong>Isolated items</strong><span>prefunding + execution commit or roll back together</span></div>
+                <div class="flow-step gate"><strong>Success count</strong><span>refund scales only with successful items</span></div>
+                <div class="flow-step failure"><strong>Zero-success guard</strong><span>all failed means full batch revert</span></div>
+              </div>
+            </div>
+
+            <div class="code-grid">
+              <div class="code-panel">
+                <div class="code-title"><span>Nested authorization</span><span>MachineStationFactory.sol</span></div>
+                <pre><span class="minus">- refund to msg.sender</span>
+<span class="plus">+ sign refundRecipient</span>
+<span class="plus">+ sign deadline</span>
+<span class="plus">+ sign keccak256(machineOwnerSignature)</span>
+
+usedNonces[nonce] = true;
+machine.execute(...);
+_refundTxFees(refundRecipient, amount);</pre>
+              </div>
+              <div class="code-panel">
+                <div class="code-title"><span>Atomic machine batch</span><span>MachineSmartAccount.sol</span></div>
+                <pre>for (uint256 i; i &lt; targets.length; ++i) {
+    (bool success,) = targets[i].call(data[i]);
+<span class="plus">    if (!success) {</span>
+<span class="plus">        revert TargetCallFailed(targets[i], data[i]);</span>
+<span class="plus">    }</span>
+}</pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="band" id="engineering">
+          <div class="inner">
+            <div class="section-head">
+              <p class="section-kicker">05 / Engineering</p>
+              <div>
+                <h2>Reliability first, then measurable gas work.</h2>
+                <p class="section-intro">
+                  Security checks add bytecode and hashing cost. The implementation takes low-risk runtime wins
+                  where available and avoids claiming savings that were not measured on the target chain.
+                </p>
+              </div>
+            </div>
+
+            <div class="evidence-grid">
+              <div class="evidence-cell">
+                <span class="value">calldata</span>
+                <strong>Batch arrays no longer copy into memory</strong>
+                <p>Machine addresses, targets and machine nonces use calldata throughout external batch entrypoints.</p>
+              </div>
+              <div class="evidence-cell">
+                <span class="value">2 SLOAD</span>
+                <strong>Funding configuration cached per batch</strong>
+                <p>Minimum balance and funding amount are loaded once before the loop instead of once per item.</p>
+              </div>
+              <div class="evidence-cell">
+                <span class="value">200</span>
+                <strong>Bounded cross-machine batch</strong>
+                <p>The existing maximum remains enforced; maximum refunds and storage funding are checked before calls begin.</p>
+              </div>
+              <div class="evidence-cell">
+                <span class="value">registry</span>
+                <strong>Machine identity is factory-verifiable</strong>
+                <p>Single, batch and transfer paths reject contracts not deployed and recorded by this factory.</p>
+              </div>
+              <div class="evidence-cell">
+                <span class="value">19,459 B</span>
+                <strong>MachineStationFactory runtime</strong>
+                <p>5,117 bytes below the EIP-170 limit under the pinned London + viaIR Foundry build.</p>
+              </div>
+              <div class="evidence-cell">
+                <span class="value">5,691 B</span>
+                <strong>MachineSmartAccount runtime</strong>
+                <p>Includes deadline checks and atomic batch failure while retaining immutable owner reads.</p>
+              </div>
+              <div class="evidence-cell">
+                <span class="value">5,926 B</span>
+                <strong>GasRefundFactory runtime</strong>
+                <p>Includes target/selector policy, signed refund recipient, deadline and admin refund ceiling.</p>
+              </div>
+            </div>
+
+            <div class="note">
+              <span class="note-mark">i</span>
+              <p>
+                A clone-based MachineSmartAccount remains a benchmark candidate, not an automatic improvement.
+                It would lower deployment gas but replace immutable owner reads with storage reads and introduce
+                initializer risk. No clone was shipped without a deployment-versus-runtime break-even benchmark.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section class="band alt" id="verification">
+          <div class="inner">
+            <div class="section-head">
+              <p class="section-kicker">06 / Verification</p>
+              <div>
+                <h2>The evidence is executable, not aspirational.</h2>
+                <p class="section-intro">
+                  The same commands are wired into CI with pinned tool versions. No production chain or fork result
+                  is claimed where one was not run.
+                </p>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Check</th><th>Result</th><th>Evidence</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>Hardhat compile</td><td class="pass">PASS</td><td>30 Solidity files, Solidity 0.8.25, London, viaIR, optimizer 200; no network secrets required.</td></tr>
+                  <tr><td>Foundry build</td><td class="pass">PASS</td><td>60 files with Foundry 1.7.1; all production contracts remain below EIP-170 and initcode limits.</td></tr>
+                  <tr><td>Foundry tests</td><td class="pass">15 / 15 PASS</td><td>3 GasRefundFactory tests and 12 end-to-end Machine Station tests.</td></tr>
+                  <tr><td>Failure semantics</td><td class="pass">PASS</td><td>Atomic machine batch rollback, isolated cross-machine prefunding, all-failed batch rollback, and nonce reuse after rejected replacement.</td></tr>
+                  <tr><td>Refund security</td><td class="pass">PASS</td><td>Front-run submission cannot redirect refund; selector revocation and admin caps are enforced.</td></tr>
+                  <tr><td>TypeScript clients</td><td class="pass">PASS</td><td>Strict <code>tsc --noEmit</code> across main and campaign examples; registered batch reuse and post-preparation deadlines reviewed.</td></tr>
+                  <tr><td>EIP-712 vectors</td><td class="pass">PASS</td><td>ethers TypedDataEncoder equals manual Solidity-style hashes for direct execution and nested-signature batch.</td></tr>
+                  <tr><td>Formatting</td><td class="pass">PASS</td><td><code>forge fmt --check</code> plus deterministic JSON / TypeScript formatting.</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="note">
+              <span class="note-mark">CI</span>
+              <p>
+                GitHub Actions now runs two independent jobs: pinned Foundry formatting/build/tests, and Node 22
+                Hardhat compile plus example install, typecheck and signing-vector execution.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section class="band" id="migration">
+          <div class="inner">
+            <div class="section-head">
+              <p class="section-kicker">07 / Migration</p>
+              <div>
+                <h2>V3 is deliberately ABI- and signature-breaking.</h2>
+                <p class="section-intro">
+                  Existing V2 signatures cannot silently cross into the hardened contracts. A deployment must update
+                  the signer service, relayer client, ABI, policy configuration and monitoring together.
+                </p>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Migration step</th><th>Required action</th><th>Why</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>Deploy new contracts</td><td>Use EIP-712 version 3 for MachineStationFactory and MachineSmartAccount; version 2 for GasRefundFactory.</td><td>Typehashes and public function arguments changed.</td></tr>
+                  <tr><td>Configure call policy</td><td>Grant target roles and explicit selectors. Storage addItem and DID addAttribute are enabled by default; RBAC selectors require an admin decision.</td><td>Target role alone no longer authorizes arbitrary calldata.</td></tr>
+                  <tr><td>Set refund ceilings</td><td>Review per-transaction and batch limits under multisig control.</td><td>Manager-signed amounts cannot exceed admin policy.</td></tr>
+                  <tr><td>Set storage-funding ceilings</td><td>Set the admin limits before increasing <code>FUNDING_AMOUNT_KEY</code>; the Agung scripts enforce this order.</td><td>A manager cannot configure unbounded prefunding.</td></tr>
+                  <tr><td>Deploy V3 machine accounts</td><td>Create accounts through the V3 factory; accounts from other factories are intentionally not imported.</td><td>Every machine path requires factory-recorded provenance.</td></tr>
+                  <tr><td>Upgrade signing service</td><td>Sign recipient, deadline and exact inner signature bytes / arrays.</td><td>Old typed data is rejected by the new domain and typehash.</td></tr>
+                  <tr><td>Upgrade relayer</td><td>Use the regenerated ABI and parse partial cross-machine batch events.</td><td>Argument order, return value and failure behavior changed.</td></tr>
+                  <tr><td>Canary on Agung</td><td>Run storage, DID, RBAC and refund flows against real system contracts before peaq mainnet.</td><td>Local EVM tests cannot prove system-precompile behavior.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="band alt" id="residual">
+          <div class="inner">
+            <div class="section-head">
+              <p class="section-kicker">08 / Residual risk</p>
+              <div>
+                <h2>What this change does not claim.</h2>
+                <p class="section-intro">
+                  The implementation is materially safer and testable, but it is not a substitute for production
+                  deployment verification, a formal specification or an external audit.
+                </p>
+              </div>
+            </div>
+
+            <div class="residual-list">
+              <div class="residual"><strong>CHAIN SEMANTICS</strong><p>No live peaq / Agung fork test was run for addresses 0x0800-0x0809. System contract selectors, token behavior and storage deposit charging must be verified in a canary.</p><span class="disposition">pre-release</span></div>
+              <div class="residual"><strong>DEPLOYED CODE</strong><p>No deployed bytecode was matched to this repository commit. This work targets new V3 deployments and does not attest to existing addresses.</p><span class="disposition">deployment check</span></div>
+              <div class="residual"><strong>NATIVE TOKEN</strong><p>The factories still accept native currency without a recovery path. Reject native transfers or add an admin rescue path if the product does not need balances.</p><span class="disposition">P2 backlog</span></div>
+              <div class="residual"><strong>CONFIG API</strong><p>Managers can still write arbitrary configuration keys. Typed setters and value invariants would reduce typo and operational risk.</p><span class="disposition">P2 backlog</span></div>
+              <div class="residual"><strong>DEPENDENCIES</strong><p>npm audit continues to report transitive development/example findings. They were not auto-fixed because forced upgrades could change Hardhat or SDK behavior.</p><span class="disposition">separate triage</span></div>
+              <div class="residual"><strong>ASSURANCE</strong><p>No formal verification, symbolic execution or third-party production audit was performed. Independent model review improves coverage but is not an audit certification.</p><span class="disposition">external audit</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="closing">
+          <div class="inner closing-grid">
+            <div>
+              <h2>Reviewable code, explicit trust, reproducible evidence.</h2>
+              <p>
+                The branch contains the contracts, regenerated ABI, repaired clients, cross-language signing vectors,
+                local-EVM tests, pinned build configuration and this report.
+              </p>
+            </div>
+            <a
+              class="button primary"
+              href="https://github.com/joeeeeey/peaq-evm-smart-contracts/tree/joey-jiang"
+              target="_blank"
+              rel="noreferrer"
+              >Review joey-jiang</a
+            >
+          </div>
+        </section>
+
+        <footer class="footer-line">
+          <div class="inner">peaq EVM Smart Contracts / engineering review / main@3c5dea2 -&gt; joey-jiang / 2026-07-20</div>
+        </footer>
+      </main>
+    </div>
+
+    <script>
+      const ledger = document.getElementById("commitment-ledger");
+      const ledgerButtons = document.querySelectorAll("[data-ledger-mode]");
+
+      ledgerButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          const mode = button.dataset.ledgerMode;
+          ledger.classList.toggle("mode-v2", mode === "v2");
+          ledger.classList.toggle("mode-v3", mode === "v3");
+          ledgerButtons.forEach((candidate) => candidate.classList.toggle("active", candidate === button));
+        });
+      });
+
+      const filterButtons = document.querySelectorAll("[data-filter]");
+      const changes = document.querySelectorAll(".change[data-priority]");
+
+      filterButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          const filter = button.dataset.filter;
+          changes.forEach((change) => {
+            change.hidden = filter !== "all" && change.dataset.priority !== filter;
+          });
+          filterButtons.forEach((candidate) => candidate.classList.toggle("active", candidate === button));
+        });
+      });
+
+      const copyButton = document.getElementById("copy-branch");
+      copyButton.addEventListener("click", async () => {
+        await navigator.clipboard.writeText("joey-jiang");
+        const original = copyButton.textContent;
+        copyButton.textContent = "Copied";
+        window.setTimeout(() => {
+          copyButton.textContent = original;
+        }, 1600);
+      });
+
+      const navLinks = [...document.querySelectorAll(".rail nav a")];
+      const sections = navLinks
+        .map((link) => document.querySelector(link.getAttribute("href")))
+        .filter(Boolean);
+
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const visible = entries
+            .filter((entry) => entry.isIntersecting)
+            .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+          if (!visible) return;
+          navLinks.forEach((link) => {
+            link.classList.toggle("active", link.getAttribute("href") === `#${visible.target.id}`);
+          });
+        },
+        { rootMargin: "-20% 0px -65% 0px", threshold: [0.05, 0.25, 0.5] },
+      );
+
+      sections.forEach((section) => observer.observe(section));
+    </script>
+  </body>
+</html>

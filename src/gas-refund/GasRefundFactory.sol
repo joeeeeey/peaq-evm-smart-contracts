@@ -21,15 +21,22 @@ contract GasRefundFactory is EIP712, AccessControl, ReentrancyGuard {
     bytes32 public constant IS_REFUND_ENABLED_KEY = keccak256("IS_REFUND_ENABLED");
     bytes32 public constant CHECK_REFUND_MIN_BALANCE_KEY = keccak256("CHECK_REFUND_MIN_BALANCE");
 
+    bytes4 private constant PEAQ_STORAGE_ADD_ITEM_SELECTOR = bytes4(keccak256("addItem(bytes,bytes)"));
+    bytes4 private constant PEAQ_DID_ADD_ATTRIBUTE_SELECTOR =
+        bytes4(keccak256("addAttribute(address,bytes,bytes,uint32)"));
+
     // EIP-712 type hashes
 
-    bytes32 private constant EXECUTE_TRANSACTION_TYPEHASH =
-        keccak256("ExecuteTransaction(address target,bytes data,uint256 nonce,uint256 refundAmount)");
+    bytes32 private constant EXECUTE_TRANSACTION_TYPEHASH = keccak256(
+        "ExecuteTransaction(address target,bytes data,uint256 nonce,uint256 refundAmount,address refundRecipient,uint256 deadline)"
+    );
 
     mapping(uint256 => bool) private usedNonces;
     mapping(bytes32 => uint256) public configs;
+    mapping(address => mapping(bytes4 => bool)) public isTargetSelectorAllowed;
+    uint256 public maxRefundAmount;
 
-    constructor(address admin, address manager, uint256 _refundAmount) EIP712("GasRefundFactory", "1") {
+    constructor(address admin, address manager, uint256 _refundAmount) EIP712("GasRefundFactory", "2") {
         if (admin == address(0)) revert Errors.ZeroAddress();
         if (manager == address(0)) revert Errors.ZeroAddress();
 
@@ -40,6 +47,7 @@ contract GasRefundFactory is EIP712, AccessControl, ReentrancyGuard {
         // enable refund minimum balance check by default.
         // Set this to 0 to disable balance check before applying tx fee refund
         configs[CHECK_REFUND_MIN_BALANCE_KEY] = 0;
+        maxRefundAmount = _refundAmount;
 
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
         _grantRole(MANAGER_ROLE, admin);
@@ -47,10 +55,25 @@ contract GasRefundFactory is EIP712, AccessControl, ReentrancyGuard {
         _grantRole(REFUNDABLE_TARGET_CALL_ROLE, Constants.PEAQ_DID);
         _grantRole(REFUNDABLE_TARGET_CALL_ROLE, Constants.PEAQ_RBAC);
         _grantRole(REFUNDABLE_TARGET_CALL_ROLE, Constants.PEAQ_STORAGE);
+        _setTargetCallPermission(Constants.PEAQ_STORAGE, PEAQ_STORAGE_ADD_ITEM_SELECTOR, true);
+        _setTargetCallPermission(Constants.PEAQ_DID, PEAQ_DID_ADD_ATTRIBUTE_SELECTOR, true);
     }
 
     function updateConfigs(bytes32 key, uint256 value) external onlyRole(MANAGER_ROLE) {
         configs[key] = value;
+    }
+
+    function setTargetCallPermission(address target, bytes4 selector, bool allowed)
+        external
+        onlyRole(DEFAULT_ADMIN_ROLE)
+    {
+        if (target == address(0)) revert Errors.ZeroAddress();
+        _setTargetCallPermission(target, selector, allowed);
+    }
+
+    function setMaxRefundAmount(uint256 newMaxRefundAmount) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        maxRefundAmount = newMaxRefundAmount;
+        emit Events.RefundLimitUpdated(newMaxRefundAmount);
     }
 
     /**
@@ -77,6 +100,8 @@ contract GasRefundFactory is EIP712, AccessControl, ReentrancyGuard {
      * @param data The calldata for the transaction sent to the target contract address
      * @param nonce Protects against replay attack.
      * @param refundAmount Used to set custom tx refund amount
+     * @param refundRecipient Address that receives the token refund
+     * @param deadline Last timestamp at which the authorization is valid
      * @param signature The signature verifying the owner's tx approval.
      */
     function executeTransaction(
@@ -84,13 +109,22 @@ contract GasRefundFactory is EIP712, AccessControl, ReentrancyGuard {
         bytes calldata data,
         uint256 nonce,
         uint256 refundAmount,
+        address refundRecipient,
+        uint256 deadline,
         bytes calldata signature
     ) external nonReentrant {
         if (target == address(0)) revert Errors.ZeroAddress();
+        if (refundRecipient == address(0)) revert Errors.ZeroAddress();
         if (usedNonces[nonce]) revert Errors.NonceAlreadyUsed(nonce);
+        if (block.timestamp > deadline) revert Errors.SignatureExpired(deadline);
 
-        bytes32 structHash =
-            keccak256(abi.encode(EXECUTE_TRANSACTION_TYPEHASH, target, keccak256(data), nonce, refundAmount));
+        _validateTargetCall(target, data);
+
+        bytes32 structHash = keccak256(
+            abi.encode(
+                EXECUTE_TRANSACTION_TYPEHASH, target, keccak256(data), nonce, refundAmount, refundRecipient, deadline
+            )
+        );
 
         if (!_verifySignature(structHash, signature)) {
             revert Errors.InvalidOwnerSignature(structHash, nonce);
@@ -103,6 +137,9 @@ contract GasRefundFactory is EIP712, AccessControl, ReentrancyGuard {
         if (txFeeRefundAmount == 0) {
             txFeeRefundAmount = configs[TX_FEE_REFUND_AMOUNT_KEY];
         }
+        if (txFeeRefundAmount > maxRefundAmount) {
+            revert Errors.RefundAmountExceeded(maxRefundAmount, txFeeRefundAmount);
+        }
 
         (bool success,) = target.call(data);
         if (!success) {
@@ -111,10 +148,26 @@ contract GasRefundFactory is EIP712, AccessControl, ReentrancyGuard {
 
         //  only refund tx fees if enabled
         if (configs[IS_REFUND_ENABLED_KEY] != 0) {
-            _refundTxFees(msg.sender, txFeeRefundAmount);
+            _refundTxFees(refundRecipient, txFeeRefundAmount);
         }
 
         emit Events.TransactionExecuted(target, data, nonce, msg.sender);
+    }
+
+    function _validateTargetCall(address target, bytes calldata data) private view {
+        if (!hasRole(REFUNDABLE_TARGET_CALL_ROLE, target)) revert Errors.UnauthorizedTarget(target);
+        if (data.length < 4) revert Errors.CalldataTooShort(data.length);
+
+        bytes4 selector;
+        assembly {
+            selector := calldataload(data.offset)
+        }
+        if (!isTargetSelectorAllowed[target][selector]) revert Errors.UnauthorizedSelector(target, selector);
+    }
+
+    function _setTargetCallPermission(address target, bytes4 selector, bool allowed) private {
+        isTargetSelectorAllowed[target][selector] = allowed;
+        emit Events.TargetCallPermissionUpdated(target, selector, allowed);
     }
 
     function getDomainSeparator() public view returns (bytes32) {

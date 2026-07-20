@@ -3,6 +3,7 @@ pragma solidity 0.8.25;
 
 import {Script, console} from "forge-std/Script.sol";
 import {MachineStationFactory} from "../../src/machine-station/MachineStationFactory.sol";
+import {Constants} from "../../src/libs/Constants.sol";
 
 contract DeployGasStation is Script {
     function run() external returns (MachineStationFactory) {
@@ -31,6 +32,7 @@ contract DeployGasStation is Script {
         // Update configs with admin or stationManager account using the private key
         vm.startBroadcast(adminPrivateKey);
         factory.updateConfigs(minBalanceKey, minBalanceValueAgung);
+        factory.setStorageFundingLimits(fundingAmountKeyAgung, fundingAmountKeyAgung * Constants.MAX_BATCH_TRANSACTIONS);
         factory.updateConfigs(fundingAmountKey, fundingAmountKeyAgung);
         vm.stopBroadcast();
 

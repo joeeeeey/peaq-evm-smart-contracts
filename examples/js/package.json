@@ -33,7 +33,9 @@
     "npm": ">= 11.0.0"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "npm run typecheck && npm run test:vectors",
+    "test:vectors": "ts-node signingVectors.test.ts",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@openzeppelin/contracts": "^5.1.0",

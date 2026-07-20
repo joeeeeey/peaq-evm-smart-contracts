@@ -1,6 +1,8 @@
 const { ethers } = require("hardhat");
 require("dotenv").config();
 
+const MAX_BATCH_TRANSACTIONS = 200n;
+
 async function main() {
     console.log("Starting MachineStationFactory AGUNG deployment...");
 
@@ -98,6 +100,14 @@ async function main() {
         console.log("Min balance config updated, tx hash:", tx1.hash);
 
         console.log("Setting funding amount config...");
+        const fundingAmount = BigInt(fundingAmountValueAgung);
+        const limitTx = await factoryAsAdmin.setStorageFundingLimits(
+            fundingAmount,
+            fundingAmount * MAX_BATCH_TRANSACTIONS
+        );
+        await limitTx.wait();
+        console.log("Storage funding limits updated, tx hash:", limitTx.hash);
+
         const tx2 = await factoryAsAdmin.updateConfigs(fundingAmountKeyHash, fundingAmountValueAgung);
         await tx2.wait();
         console.log("Funding amount config updated, tx hash:", tx2.hash);
